@@ -7,5 +7,5 @@ export const leadIdParamSchema = z.object({
 
 // VALIDATE ASSIGNMENT BODY
 export const assignLeadSchema = z.object({
-  agentId: z.string().uuid(),
+  agentId: z.string().uuid().nullable(),
 });

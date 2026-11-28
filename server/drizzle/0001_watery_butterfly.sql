@@ -1,0 +1,2 @@
+ALTER TABLE "lead_assignments" ALTER COLUMN "new_assigned_to" DROP NOT NULL;--> statement-breakpoint
+ALTER TABLE "lead_assignments" ADD CONSTRAINT "lead_assignments_new_assigned_to_users_id_fk" FOREIGN KEY ("new_assigned_to") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;

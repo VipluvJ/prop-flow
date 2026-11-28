@@ -45,6 +45,8 @@ export const leadIdParamSchema = z.object({
 
 export const updateLeadSchema = z
   .object({
+    version: z.number().int().positive(),
+
     name: z.string().trim().min(2).max(120).optional(),
 
     phone: z.string().trim().min(7).max(20).optional(),
@@ -73,6 +75,6 @@ export const updateLeadSchema = z
       .optional(),
   })
   .strict()
-  .refine((data) => Object.keys(data).length > 0, {
-    message: "At least one field must be provided",
+  .refine((data) => Object.keys(data).some((key) => key !== "version"), {
+    message: "At least one field besides version must be provided",
   });

@@ -6,32 +6,34 @@ import { leads, users, leadAssignments } from "../../db/schema.js";
 export async function assignLead(leadId, agentId, currentUser) {
   return db.transaction(async (tx) => {
     // STEP 1: Verify the agent
-    const [agent] = await tx
-      .select({
-        id: users.id,
-        role: users.role,
-        isActive: users.isActive,
-      })
-      .from(users)
-      .where(
-        and(
-          eq(users.id, agentId),
-          eq(users.organizationId, currentUser.organizationId),
-        ),
-      )
-      .limit(1)
-      .for("update");
+    if (agentId !== null) {
+      const [agent] = await tx
+        .select({
+          id: users.id,
+          role: users.role,
+          isActive: users.isActive,
+        })
+        .from(users)
+        .where(
+          and(
+            eq(users.id, agentId),
+            eq(users.organizationId, currentUser.organizationId),
+          ),
+        )
+        .limit(1)
+        .for("update");
 
-    if (!agent) {
-      return { status: "agent_not_found" };
-    }
+      if (!agent) {
+        return { status: "agent_not_found" };
+      }
 
-    if (agent.role !== "agent") {
-      return { status: "not_an_agent" };
-    }
+      if (agent.role !== "agent") {
+        return { status: "not_an_agent" };
+      }
 
-    if (!agent.isActive) {
-      return { status: "inactive_agent" };
+      if (!agent.isActive) {
+        return { status: "inactive_agent" };
+      }
     }
 
     // STEP 2: Lock and fetch the lead
@@ -52,11 +54,13 @@ export async function assignLead(leadId, agentId, currentUser) {
       return { status: "lead_not_found" };
     }
 
-    // STEP 3: Prevent assigning to the same agent
+    // STEP 3: Prevent redundant assignment changes
     const previousAssignedTo = lead.assignedTo;
 
     if (previousAssignedTo === agentId) {
-      return { status: "already_assigned" };
+      return {
+        status: agentId === null ? "already_unassigned" : "already_assigned",
+      };
     }
 
     // STEP 4: Update the current assignment

@@ -2,7 +2,7 @@ import argon2 from "argon2";
 import { randomUUID } from "node:crypto";
 import { db } from "../../db/index.js";
 import { refreshTokens, organizations, users } from "../../db/schema.js";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import jwt from "jsonwebtoken";
 import { env } from "../../config/env.js";
 

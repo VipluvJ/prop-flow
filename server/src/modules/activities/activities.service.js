@@ -1,7 +1,7 @@
 import { and, eq, isNull, desc } from "drizzle-orm";
 
 import { db } from "../../db/index.js";
-import { leads, leadActivities } from "../../db/schema.js";
+import { leads, leadActivities, users } from "../../db/schema.js";
 
 // CHECK WHETHER THE USER CAN ACCESS THE LEAD
 async function findAccessibleLead(leadId, currentUser) {
@@ -47,6 +47,7 @@ export async function createActivity(leadId, data, currentUser) {
 }
 
 // GET LEAD ACTIVITIES
+// GET LEAD ACTIVITIES
 export async function getLeadActivities(leadId, currentUser) {
   const lead = await findAccessibleLead(leadId, currentUser);
 
@@ -55,8 +56,22 @@ export async function getLeadActivities(leadId, currentUser) {
   }
 
   const activities = await db
-    .select()
+    .select({
+      id: leadActivities.id,
+      type: leadActivities.type,
+      description: leadActivities.description,
+      createdAt: leadActivities.createdAt,
+      userId: leadActivities.userId,
+      userName: users.name,
+    })
     .from(leadActivities)
+    .innerJoin(
+      users,
+      and(
+        eq(leadActivities.userId, users.id),
+        eq(leadActivities.organizationId, users.organizationId),
+      ),
+    )
     .where(
       and(
         eq(leadActivities.leadId, leadId),

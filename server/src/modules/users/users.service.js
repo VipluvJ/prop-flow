@@ -35,8 +35,16 @@ export async function createUser(data, currentUser) {
 
     return newUser;
   } catch (error) {
-    // PostgreSQL error code 23505 means unique constraint violation.
-    if (error.code === "23505") {
+    const pgError = error.cause ?? error;
+
+    console.error("CREATE USER ERROR:", {
+      message: pgError.message,
+      code: pgError.code,
+      detail: pgError.detail,
+      constraint: pgError.constraint,
+    });
+
+    if (pgError.code === "23505") {
       return { status: "email_taken" };
     }
 
@@ -213,7 +221,7 @@ export async function changeUserRole(userId, newRole, currentUser) {
         .limit(1);
 
       // 3. Prevent removing the last active admin.
-      if (otherAdmin && otherAdmin.id === targetUser.id) {
+      if (!otherAdmin) {
         return { status: "last_admin" };
       }
     }

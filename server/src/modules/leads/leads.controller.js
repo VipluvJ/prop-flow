@@ -91,6 +91,14 @@ export async function updateLead(req, res, next) {
       });
     }
 
+    if (result?.status === "version_conflict") {
+      return res.status(409).json({
+        success: false,
+        message:
+          "This lead was updated by someone else. Please refresh and try again.",
+      });
+    }
+
     if (result?.status === "project_not_found") {
       return res.status(404).json({
         success: false,

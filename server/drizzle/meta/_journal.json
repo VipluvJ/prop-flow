@@ -8,6 +8,13 @@
       "when": 1793807466823,
       "tag": "0000_legal_goblin_queen",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795883494266,
+      "tag": "0001_watery_butterfly",
+      "breakpoints": true
     }
   ]
 }

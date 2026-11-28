@@ -235,7 +235,7 @@ export const leadAssignments = pgTable(
 
     previousAssignedTo: uuid("previous_assigned_to"),
 
-    newAssignedTo: uuid("new_assigned_to").notNull(),
+    newAssignedTo: uuid("new_assigned_to").references(() => users.id),
 
     assignedBy: uuid("assigned_by").notNull(),
 

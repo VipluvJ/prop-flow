@@ -1,8 +1,12 @@
 import { and, eq, ilike, or, desc, count, isNull, sql } from "drizzle-orm";
 
 import { db } from "../../db/index.js";
-import { leads, projects, leadAssignments } from "../../db/schema.js";
-
+import {
+  leads,
+  projects,
+  leadAssignments,
+  leadActivities,
+} from "../../db/schema.js";
 export async function createLead(data, user) {
   return db.transaction(async (tx) => {
     // 1. Verify that the project belongs to this organization.
@@ -48,6 +52,15 @@ export async function createLead(data, user) {
         assignedBy: user.sub,
       });
     }
+
+    // 5. Record lead creation activity.
+    await tx.insert(leadActivities).values({
+      organizationId: user.organizationId,
+      leadId: lead.id,
+      userId: user.sub,
+      type: "note",
+      description: "Lead created",
+    });
 
     return lead;
   });
@@ -146,6 +159,8 @@ export async function getLeadById(leadId, user) {
 }
 
 export async function updateLead(leadId, data, user) {
+  const { version, ...updateData } = data;
+
   const conditions = [
     eq(leads.id, leadId),
     eq(leads.organizationId, user.organizationId),
@@ -155,18 +170,19 @@ export async function updateLead(leadId, data, user) {
   if (user.role === "agent") {
     conditions.push(eq(leads.assignedTo, user.sub));
 
-    if (data.projectId !== undefined) {
+    if (updateData.projectId !== undefined) {
       return { status: "forbidden" };
     }
   }
 
-  if (data.projectId !== undefined) {
+  // Verify the project belongs to the current organization.
+  if (updateData.projectId !== undefined) {
     const [project] = await db
       .select({ id: projects.id })
       .from(projects)
       .where(
         and(
-          eq(projects.id, data.projectId),
+          eq(projects.id, updateData.projectId),
           eq(projects.organizationId, user.organizationId),
         ),
       )
@@ -177,17 +193,49 @@ export async function updateLead(leadId, data, user) {
     }
   }
 
-  const [lead] = await db
-    .update(leads)
-    .set({
-      ...data,
-      updatedAt: new Date(),
-      version: sql`${leads.version} + 1`,
-    })
-    .where(and(...conditions))
-    .returning();
+  return db.transaction(async (tx) => {
+    // Get the current lead before updating it.
+    const [existingLead] = await tx
+      .select()
+      .from(leads)
+      .where(and(...conditions))
+      .limit(1);
 
-  return lead ?? null;
+    if (!existingLead) {
+      return null;
+    }
+
+    // Update only if the supplied version matches.
+    const [updatedLead] = await tx
+      .update(leads)
+      .set({
+        ...updateData,
+        updatedAt: new Date(),
+        version: sql`${leads.version} + 1`,
+      })
+      .where(and(...conditions, eq(leads.version, version)))
+      .returning();
+
+    if (!updatedLead) {
+      return { status: "version_conflict" };
+    }
+
+    // Record activity only when the status actually changes.
+    if (
+      updateData.status !== undefined &&
+      updateData.status !== existingLead.status
+    ) {
+      await tx.insert(leadActivities).values({
+        organizationId: user.organizationId,
+        leadId,
+        userId: user.sub,
+        type: "status_change",
+        description: `Status changed from ${existingLead.status} to ${updatedLead.status}`,
+      });
+    }
+
+    return updatedLead;
+  });
 }
 
 export async function deleteLead(leadId, user) {
@@ -212,36 +260,4 @@ export async function deleteLead(leadId, user) {
     .returning();
 
   return lead ?? null;
-}
-
-export async function getProjectById(projectId, currentUser) {
-  const [project] = await db
-    .select()
-    .from(projects)
-    .where(
-      and(
-        eq(projects.id, projectId),
-        eq(projects.organizationId, currentUser.organizationId),
-      ),
-    )
-    .limit(1);
-
-  return project ?? null;
-}
-
-export async function updateProject(projectId, data, currentUser) {
-  const [updatedProject] = await db
-    .update(projects)
-    .set({
-      ...data,
-    })
-    .where(
-      and(
-        eq(projects.id, projectId),
-        eq(projects.organizationId, currentUser.organizationId),
-      ),
-    )
-    .returning();
-
-  return updatedProject ?? null;
 }

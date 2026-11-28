@@ -1,21 +1,21 @@
-import { and, eq, isNull, sql, desc } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 
 import { db } from "../../db/index.js";
 import { leads, followUps, leadActivities, users } from "../../db/schema.js";
 
 export async function getDashboard(currentUser) {
-  // STEP 1: Build the base conditions
+  // STEP 1: Build the base lead conditions.
   const conditions = [
     eq(leads.organizationId, currentUser.organizationId),
     isNull(leads.deletedAt),
   ];
 
-  // STEP 2: Restrict agents to their own leads
+  // STEP 2: Restrict agents to their own leads.
   if (currentUser.role === "agent") {
     conditions.push(eq(leads.assignedTo, currentUser.sub));
   }
 
-  // STEP 3: Define the metrics we want PostgreSQL to calculate
+  // STEP 3: Define lead summary metrics.
   const summarySelection = {
     totalLeads: sql`count(*)`.mapWith(Number),
 
@@ -39,7 +39,6 @@ export async function getDashboard(currentUser) {
   };
 
   // Unassigned leads are meaningful for admins.
-  // Agents only see their assigned leads.
   if (currentUser.role === "admin") {
     summarySelection.unassignedLeads = sql`
       count(*) FILTER (
@@ -48,13 +47,13 @@ export async function getDashboard(currentUser) {
     `.mapWith(Number);
   }
 
-  // STEP 4: Execute the query
+  // STEP 4: Execute the lead summary query.
   const [summary] = await db
     .select(summarySelection)
     .from(leads)
     .where(and(...conditions));
 
-  // STEP 5: Group leads by their status
+  // STEP 5: Group leads by status.
   const leadsByStatus = await db
     .select({
       status: leads.status,
@@ -65,38 +64,40 @@ export async function getDashboard(currentUser) {
     .groupBy(leads.status)
     .orderBy(leads.status);
 
-  // STEP 6: Build follow-up conditions
+  // STEP 6: Build follow-up conditions.
   const followUpConditions = [
     eq(followUps.organizationId, currentUser.organizationId),
+
+    // Exclude follow-ups belonging to soft-deleted leads.
+    isNull(leads.deletedAt),
   ];
 
-  // Agents only see their own follow-ups
+  // Agents only see their own follow-ups.
   if (currentUser.role === "agent") {
     followUpConditions.push(eq(followUps.assignedTo, currentUser.sub));
   }
 
-  // STEP 7: Calculate follow-up metrics
-
+  // STEP 7: Calculate follow-up metrics.
   const [followUpSummary] = await db
     .select({
       dueToday: sql`
-  count(*) FILTER (
-    WHERE ${followUps.completedAt} IS NULL
-    AND ${followUps.dueAt} >= CURRENT_TIMESTAMP
-    AND (
-      ${followUps.dueAt} AT TIME ZONE 'Asia/Kolkata'
-    )::date = (
-      CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata'
-    )::date
-  )
-`.mapWith(Number),
+        count(*) FILTER (
+          WHERE ${followUps.completedAt} IS NULL
+          AND ${followUps.dueAt} >= CURRENT_TIMESTAMP
+          AND (
+            ${followUps.dueAt} AT TIME ZONE 'Asia/Kolkata'
+          )::date = (
+            CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata'
+          )::date
+        )
+      `.mapWith(Number),
 
       overdue: sql`
-  count(*) FILTER (
-    WHERE ${followUps.completedAt} IS NULL
-    AND ${followUps.dueAt} < CURRENT_TIMESTAMP
-  )
-`.mapWith(Number),
+        count(*) FILTER (
+          WHERE ${followUps.completedAt} IS NULL
+          AND ${followUps.dueAt} < CURRENT_TIMESTAMP
+        )
+      `.mapWith(Number),
 
       completed: sql`
         count(*) FILTER (
@@ -105,20 +106,27 @@ export async function getDashboard(currentUser) {
       `.mapWith(Number),
     })
     .from(followUps)
+    .innerJoin(
+      leads,
+      and(
+        eq(followUps.leadId, leads.id),
+        eq(followUps.organizationId, leads.organizationId),
+      ),
+    )
     .where(and(...followUpConditions));
 
-  // STEP 8: Build activity conditions
+  // STEP 8: Build activity conditions.
   const activityConditions = [
     eq(leadActivities.organizationId, currentUser.organizationId),
     isNull(leads.deletedAt),
   ];
 
-  // Agents only see activities belonging to their currently assigned leads
+  // Agents only see activities belonging to their currently assigned leads.
   if (currentUser.role === "agent") {
     activityConditions.push(eq(leads.assignedTo, currentUser.sub));
   }
 
-  // STEP 9: Fetch the 10 most recent activities
+  // STEP 9: Fetch the 10 most recent activities.
   const recentActivities = await db
     .select({
       id: leadActivities.id,
@@ -151,7 +159,7 @@ export async function getDashboard(currentUser) {
     .orderBy(desc(leadActivities.createdAt))
     .limit(10);
 
-  // STEP 10: Agent performance (admins only)
+  // STEP 10: Agent performance (admins only).
   let agentPerformance = [];
 
   if (currentUser.role === "admin") {
@@ -190,7 +198,7 @@ export async function getDashboard(currentUser) {
       .orderBy(desc(sql`count(${leads.id})`));
   }
 
-  // STEP 11: Return all dashboard data
+  // STEP 11: Return dashboard data.
   return {
     summary,
     leadsByStatus,

@@ -42,9 +42,18 @@ export async function assignLead(req, res, next) {
       });
     }
 
+    if (result.status === "already_unassigned") {
+      return res.status(409).json({
+        success: false,
+        message: "Lead is already unassigned",
+      });
+    }
     return res.status(200).json({
       success: true,
-      message: "Lead assigned successfully",
+      message:
+        agentId === null
+          ? "Lead unassigned successfully"
+          : "Lead assigned successfully",
       data: result.lead,
     });
   } catch (error) {

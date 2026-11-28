@@ -20,18 +20,26 @@ import {
 
 const router = Router();
 
-// CREATE PROJECT
-router.post("/", validate(createProjectSchema), createProject);
+// All project routes require authentication.
+router.use(authenticate);
 
-// GET ALL PROJECTS
+// Admin and agent can view all organization projects.
 router.get("/", validate(listProjectsQuerySchema, "query"), getProjects);
 
-// GET PROJECT BY ID
 router.get("/:id", validate(projectIdParamSchema, "params"), getProjectById);
 
-// UPDATE PROJECT
+// Only admins can create projects.
+router.post(
+  "/",
+  authorize("admin"),
+  validate(createProjectSchema),
+  createProject,
+);
+
+// Only admins can update projects.
 router.patch(
   "/:id",
+  authorize("admin"),
   validate(projectIdParamSchema, "params"),
   validate(updateProjectSchema),
   updateProject,

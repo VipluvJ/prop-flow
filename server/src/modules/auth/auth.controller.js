@@ -19,7 +19,9 @@ export async function register(req, res) {
       data: result,
     });
   } catch (error) {
-    if (error.code === "23505") {
+    const errorCode = error.code || error.cause?.code;
+
+    if (errorCode === "23505") {
       return res.status(409).json({
         success: false,
         message:
