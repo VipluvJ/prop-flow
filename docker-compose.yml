@@ -1,0 +1,21 @@
+services:
+  backend:
+    build:
+      context: ./server
+    container_name: propflow-backend
+    env_file:
+      - ./server/.env
+    environment:
+      NODE_ENV: production
+      PORT: 3001
+    expose:
+      - "3001"
+
+  frontend:
+    build:
+      context: ./client
+    container_name: propflow-frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
