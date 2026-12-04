@@ -1,7 +1,7 @@
 import app from "./app.js";
 import { env } from "./config/env.js";
 
-const server = app.listen(env.PORT, () => {
+const server = app.listen(env.PORT, "0.0.0.0", () => {
   console.log(`PropFlow API running on port ${env.PORT}`);
 });
 
