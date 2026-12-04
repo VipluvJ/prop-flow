@@ -1,4 +1,3 @@
-# Stage 1: Build React application
 FROM node:22-alpine AS build
 
 WORKDIR /app
@@ -9,9 +8,12 @@ RUN npm ci
 
 COPY . .
 
+# Receive the value configured in Render
+ARG VITE_API_URL
+
+# Build React using the supplied environment variable
 RUN npm run build
 
-# Stage 2: Serve using Nginx
 FROM nginx:alpine
 
 COPY nginx.conf /etc/nginx/conf.d/default.conf
