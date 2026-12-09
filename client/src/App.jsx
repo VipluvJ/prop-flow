@@ -10,6 +10,7 @@ import { LeadsProvider } from "./context/LeadsContext";
 import Projects from "./pages/Project";
 import FollowUps from "./pages/FollowUps";
 import Agents from "./pages/Agents";
+import Register from "./pages/auth/Register";
 
 function PlaceholderPage({ title }) {
   return (
@@ -23,6 +24,8 @@ function PlaceholderPage({ title }) {
 function App() {
   return (
     <Routes>
+      {/* Public routes */}
+      <Route path="/login" element={<Register />} />
       {/* Public routes */}
       <Route path="/login" element={<Login />} />
 
