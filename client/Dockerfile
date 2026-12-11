@@ -1,3 +1,4 @@
+
 FROM node:22-alpine AS build
 
 WORKDIR /app
@@ -8,10 +9,10 @@ RUN npm ci
 
 COPY . .
 
-# Receive the value configured in Render
-ARG VITE_API_URL
+# Use same-origin API requests by default
+ARG VITE_API_URL=/api
+ENV VITE_API_URL=$VITE_API_URL
 
-# Build React using the supplied environment variable
 RUN npm run build
 
 FROM nginx:alpine
